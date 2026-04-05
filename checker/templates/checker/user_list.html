@@ -1,0 +1,42 @@
+{% extends 'checker/base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="mb-1">用户管理</h1>
+        <div class="muted">教师可维护系统中的教师与学生账号信息。</div>
+    </div>
+</div>
+
+<div class="page-card p-4">
+    <div class="table-responsive">
+        <table class="table table-modern mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>用户名</th>
+                    <th>角色</th>
+                    <th>最后登录</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                    <tr>
+                        <td>{{ user.id }}</td>
+                        <td class="fw-semibold">{{ user.username }}</td>
+                        <td>{{ user.profile.get_role_display }}</td>
+                        <td>{{ user.last_login|date:'Y-m-d H:i'|default:'-' }}</td>
+                        <td>
+                            <a href="{% url 'user_edit' user.id %}" class="btn btn-outline-primary btn-sm">编辑</a>
+                            <a href="{% url 'user_delete' user.id %}" class="btn btn-outline-danger btn-sm">删除</a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="muted">暂无用户数据。</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

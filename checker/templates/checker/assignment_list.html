@@ -1,0 +1,43 @@
+{% extends 'checker/base.html' %}
+
+{% block content %}
+<div class="mb-4">
+    <h1 class="mb-1">作业中心</h1>
+    <div class="muted">按课程聚合展示作业配置、提交数量与查重任务数量。</div>
+</div>
+
+<div class="page-card p-4">
+    <div class="table-responsive">
+        <table class="table table-modern mb-0">
+            <thead>
+                <tr>
+                    <th>作业标题</th>
+                    <th>所属课程</th>
+                    <th>类型</th>
+                    <th>提交数</th>
+                    <th>任务数</th>
+                    <th>阈值</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for assignment in assignments %}
+                    <tr>
+                        <td class="fw-semibold">{{ assignment.title }}</td>
+                        <td>{{ assignment.course.name }}</td>
+                        <td>{{ assignment.get_expected_type_display }}</td>
+                        <td>{{ assignment.submission_total }}</td>
+                        <td>{{ assignment.task_total }}</td>
+                        <td>{{ assignment.similarity_threshold }}</td>
+                        <td><a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-outline-dark btn-sm">详情</a></td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="7" class="muted">暂无作业数据。</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

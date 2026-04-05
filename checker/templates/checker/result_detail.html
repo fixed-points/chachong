@@ -1,0 +1,311 @@
+{% extends 'checker/base.html' %}
+{% load checker_tags %}
+
+{% block content %}
+<div class="page-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+        <div>
+            <div class="mini-kicker"><i class="bi bi-file-earmark-text"></i> Smart Report</div>
+            <h1 class="h3 mb-1">智能查重分析报告</h1>
+            <div class="muted">{{ result.assignment.title }}{% if result.task %} · 任务 #{{ result.task.id }}{% else %} · 独立报告{% endif %}</div>
+        </div>
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <span class="status-pill {% if analysis.semantic_status.enabled %}ready{% else %}fallback{% endif %}">
+                {% if analysis.semantic_status.enabled %}深度语义已参与{% else %}传统文本/代码算法{% endif %}
+            </span>
+            <a href="{% url 'export_result_report' result.id %}" class="btn btn-outline-primary btn-sm">导出详细报告</a>
+            <a href="{% url 'export_result_report_pdf' result.id %}" class="btn btn-outline-dark btn-sm">PDF</a>
+            <a href="{% url 'export_result_report_excel' result.id %}" class="btn btn-outline-dark btn-sm">Excel</a>
+            {% if request.user.profile.role == 'teacher' %}
+                <a href="{% url 'result_delete' result.id %}" class="btn btn-outline-danger btn-sm">删除报告</a>
+            {% endif %}
+            <div class="text-end">
+                <div class="metric-value">{{ result.similarity|percentage }}</div>
+                <span class="badge bg-{{ result.risk_level|risk_badge }}">{{ result.get_risk_level_display }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-4 g-3">
+        <div class="col-md-3"><div class="soft-panel"><div class="small muted">学生对</div><div class="fw-semibold">{{ result.left_submission.student.username }} vs {{ result.right_submission.student.username }}</div></div></div>
+        <div class="col-md-3"><div class="soft-panel"><div class="small muted">粗筛相似度</div><div class="fw-semibold">{{ result.quick_similarity|percentage }}</div></div></div>
+        <div class="col-md-3"><div class="soft-panel"><div class="small muted">精查相似度</div><div class="fw-semibold">{{ result.similarity|percentage }}</div></div></div>
+        <div class="col-md-3"><div class="soft-panel"><div class="small muted">匹配长度</div><div class="fw-semibold">{{ result.matched_length }}</div></div></div>
+    </div>
+    <div class="mt-4">{{ analysis.summary }}</div>
+    <div class="small muted mt-2">算法链路：{{ result.algorithm }}</div>
+</div>
+
+<div class="page-card p-4 mb-4">
+    <div class="section-title">智能评分机制</div>
+    <div class="small muted mb-3">系统会基于最高相似度、平均相似度、风险命中、语义改写命中与解析质量，给每份提交生成“学术诚信辅助评分”，用于帮助教师快速筛选重点复核对象。</div>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <div class="signal-card h-100">
+                <div class="small muted">左侧学生建议分</div>
+                <div class="fw-bold fs-4 mt-1">{{ analysis.integrity_left.score|default:0 }}</div>
+                <div class="small muted mt-1">{{ analysis.integrity_left.label|default:'未评估' }}</div>
+                <div class="small mt-2">{{ analysis.integrity_left.note|default:'暂无评分说明。' }}</div>
+                {% if analysis.integrity_left.review_priority_label %}
+                    <div class="small mt-2"><span class="badge bg-{% if analysis.integrity_left.review_priority == 'high' %}danger{% elif analysis.integrity_left.review_priority == 'medium' %}warning text-dark{% else %}success{% endif %}">{{ analysis.integrity_left.review_priority_label }}</span></div>
+                {% endif %}
+                {% if analysis.integrity_left.formula %}
+                    <div class="small muted mt-3">评分公式：{{ analysis.integrity_left.formula }}</div>
+                {% endif %}
+                {% if analysis.integrity_left.deductions %}
+                    <div class="mt-3">
+                        {% for item in analysis.integrity_left.deductions %}
+                            {% if item.amount %}
+                                <div class="soft-panel mb-2">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div>
+                                            <div class="fw-semibold small">{{ item.label }}</div>
+                                            <div class="small muted mt-1">{{ item.detail }}</div>
+                                        </div>
+                                        <span class="badge bg-light text-dark border">-{{ item.amount }}</span>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="signal-card h-100">
+                <div class="small muted">右侧学生建议分</div>
+                <div class="fw-bold fs-4 mt-1">{{ analysis.integrity_right.score|default:0 }}</div>
+                <div class="small muted mt-1">{{ analysis.integrity_right.label|default:'未评估' }}</div>
+                <div class="small mt-2">{{ analysis.integrity_right.note|default:'暂无评分说明。' }}</div>
+                {% if analysis.integrity_right.review_priority_label %}
+                    <div class="small mt-2"><span class="badge bg-{% if analysis.integrity_right.review_priority == 'high' %}danger{% elif analysis.integrity_right.review_priority == 'medium' %}warning text-dark{% else %}success{% endif %}">{{ analysis.integrity_right.review_priority_label }}</span></div>
+                {% endif %}
+                {% if analysis.integrity_right.formula %}
+                    <div class="small muted mt-3">评分公式：{{ analysis.integrity_right.formula }}</div>
+                {% endif %}
+                {% if analysis.integrity_right.deductions %}
+                    <div class="mt-3">
+                        {% for item in analysis.integrity_right.deductions %}
+                            {% if item.amount %}
+                                <div class="soft-panel mb-2">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div>
+                                            <div class="fw-semibold small">{{ item.label }}</div>
+                                            <div class="small muted mt-1">{{ item.detail }}</div>
+                                        </div>
+                                        <span class="badge bg-light text-dark border">-{{ item.amount }}</span>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="small muted mt-3">评分不替代课程成绩，它更像一套查重后的“诚信风险辅助指标”。分数越低，通常说明该提交越值得教师优先复核。</div>
+</div>
+
+<div class="page-card p-4 mb-4">
+    <div class="section-title">指标分解</div>
+    <div class="row g-3">
+        {% for item in analysis.metric_panels %}
+            <div class="col-md-6 col-xl-4">
+                <div class="signal-card">
+                    <div class="small muted mb-1">{{ item.label }}</div>
+                    <div class="fw-bold fs-5 mb-2">
+                        {% if item.value is None %}
+                            未启用
+                        {% else %}
+                            {{ item.value|percentage }}
+                        {% endif %}
+                    </div>
+                    <div class="small muted">{{ item.desc }}</div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+{% if analysis.semantic_status.enabled and result.left_submission.detected_type == 'text' %}
+    <div class="page-card p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+            <div>
+                <div class="section-title mb-1">深度语义分析</div>
+                <div class="muted">当前使用预训练模型 `{{ analysis.semantic_status.model_name }}` 对句段语义进行编码，用于识别同义改写、语序调整后的相似内容。</div>
+            </div>
+            <span class="status-pill ready">语义改写命中 {{ analysis.semantic_hits|length }} 项</span>
+        </div>
+        {% if analysis.semantic_hits %}
+            {% for item in analysis.semantic_hits %}
+                <div class="list-tile mb-3">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                        <div class="fw-semibold">语义改写证据 {{ forloop.counter }}</div>
+                        <span class="badge bg-warning text-dark">{{ item.mode }}</span>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <div class="soft-panel h-100">
+                                <div class="small muted mb-2">左侧原句</div>
+                                <div>{{ item.left }}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="soft-panel h-100">
+                                <div class="small muted mb-2">右侧对应句</div>
+                                <div>{{ item.right }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-4"><div class="signal-card"><div class="small muted">综合相似度</div><div class="fw-semibold mt-1">{{ item.score|percentage }}</div></div></div>
+                        <div class="col-md-4"><div class="signal-card"><div class="small muted">词汇相似度</div><div class="fw-semibold mt-1">{{ item.lexical_score|percentage }}</div></div></div>
+                        <div class="col-md-4"><div class="signal-card"><div class="small muted">语义相似度</div><div class="fw-semibold mt-1">{{ item.semantic_score|percentage }}</div></div></div>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="muted">本次报告未识别到明显的改写型相似句段。</div>
+        {% endif %}
+    </div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">疑似抄袭类型</div>
+            <ul class="analysis-list">
+                {% for item in analysis.plagiarism_types %}
+                    <li>{{ item }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">可疑依据</div>
+            <ul class="analysis-list">
+                {% for item in analysis.signals %}
+                    <li>{{ item }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">系统判断与建议</div>
+            <div class="mb-3">{{ analysis.judgement }}</div>
+            <ul class="analysis-list">
+                {% for item in analysis.advice %}
+                    <li>{{ item }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="page-card p-4 mb-4">
+    <div class="section-title">证据摘要</div>
+    <div class="row g-3">
+        {% for item in analysis.evidence_summary %}
+            <div class="col-md-6 col-xl-3">
+                <div class="signal-card">
+                    <div class="small muted">{{ item.title }}</div>
+                    <div class="fw-semibold mt-1">{{ item.value }}</div>
+                    <div class="small muted mt-2">{{ item.desc }}</div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="page-card p-4 mb-4">
+    <div class="section-title">逐项可疑分析</div>
+    {% for item in analysis.suspicious_items %}
+        <div class="list-tile mb-3">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div class="fw-semibold">可疑项 {{ forloop.counter }}</div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <span class="badge bg-{% if item.score >= 0.8 %}danger{% elif item.score >= 0.65 %}warning{% else %}success{% endif %}">{{ item.score|percentage }}</span>
+                    <span class="badge bg-light text-dark border">{{ item.mode }}</span>
+                </div>
+            </div>
+            <div class="row g-3">
+                <div class="col-lg-6">
+                    <div class="soft-panel h-100">
+                        <div class="small muted mb-2">左侧文本 / 代码片段</div>
+                        <div>{{ item.left }}</div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="soft-panel h-100">
+                        <div class="small muted mb-2">右侧文本 / 代码片段</div>
+                        <div>{{ item.right }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="small mt-3">{{ item.reason }}</div>
+            {% if item.overlap_terms %}
+                <div class="small muted mt-2">重合关键词：{{ item.overlap_terms|join:"、" }}</div>
+            {% endif %}
+            {% if item.semantic_score is not None %}
+                <div class="row g-3 mt-2">
+                    <div class="col-md-6"><div class="soft-panel"><div class="small muted">词汇相似度</div><div class="fw-semibold">{{ item.lexical_score|percentage }}</div></div></div>
+                    <div class="col-md-6"><div class="soft-panel"><div class="small muted">语义相似度</div><div class="fw-semibold">{{ item.semantic_score|percentage }}</div></div></div>
+                </div>
+            {% endif %}
+        </div>
+    {% empty %}
+        <div class="muted">暂无可疑项分析。</div>
+    {% endfor %}
+</div>
+
+{% if analysis.paragraph_matches %}
+    <div class="page-card p-4 mb-4">
+        <div class="section-title">段落级复用证据</div>
+        {% for item in analysis.paragraph_matches %}
+            <div class="list-tile mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="fw-semibold">段落命中 {{ forloop.counter }}</div>
+                    <span class="badge bg-{% if item.score >= 0.75 %}danger{% else %}warning{% endif %}">{{ item.score|percentage }}</span>
+                </div>
+                <div class="row g-3">
+                    <div class="col-lg-6"><div class="soft-panel h-100">{{ item.left }}</div></div>
+                    <div class="col-lg-6"><div class="soft-panel h-100">{{ item.right }}</div></div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">双栏相似片段对照</div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="small muted mb-2">左侧提交</div>
+                    <div class="report-box">{{ analysis.left_highlight_html|safe }}</div>
+                </div>
+                <div class="col-md-6">
+                    <div class="small muted mb-2">右侧提交</div>
+                    <div class="report-box">{{ analysis.right_highlight_html|safe }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">算法说明</div>
+            <div class="soft-panel mb-3">
+                <div class="small muted mb-2">检测方法</div>
+                <div class="fw-semibold">{{ result.algorithm }}</div>
+            </div>
+            <div class="soft-panel">
+                <div class="small muted mb-2">结果明细</div>
+                <div>{{ result.detail }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

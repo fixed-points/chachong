@@ -1,0 +1,207 @@
+{% extends 'checker/base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <h1 class="h3 mb-1">{{ teaching_class.name }}</h1>
+        <div class="muted">{{ teaching_class.code }}</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'class_edit' teaching_class.id %}" class="btn btn-outline-primary">编辑班级</a>
+        <a href="{% url 'class_delete' teaching_class.id %}" class="btn btn-outline-danger">删除班级</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3"><div class="metric-card"><div class="metric-value">{{ class_metrics.student_total }}</div><div class="metric-label">班级学生</div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="metric-card"><div class="metric-value">{{ class_metrics.course_total }}</div><div class="metric-label">关联课程</div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="metric-card"><div class="metric-value">{{ class_metrics.assignment_total }}</div><div class="metric-label">作业总数</div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="metric-card"><div class="metric-value">{{ class_metrics.high_risk_total }}</div><div class="metric-label">高风险结果</div></div></div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="page-card p-4 mb-4">
+            <div class="section-title">班级说明</div>
+            <div>{{ teaching_class.description|default:'暂无班级说明。' }}</div>
+        </div>
+        <div class="page-card p-4">
+            <div class="section-title">从已有学生中导入</div>
+            <form method="post" action="{% url 'class_add_student' teaching_class.id %}">
+                {% csrf_token %}
+                {{ member_form.as_p }}
+                <button class="btn btn-primary w-100">加入班级</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="page-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-3">
+                <div>
+                    <div class="section-title mb-1">班级课程</div>
+                    <div class="muted">可直接关联已有课程，也可以创建新课程并自动归入当前班级。</div>
+                </div>
+                <a href="{% url 'course_create' %}?class_id={{ teaching_class.id }}" class="btn btn-outline-primary btn-sm">创建课程</a>
+            </div>
+            <form method="post" action="{% url 'class_add_course' teaching_class.id %}" class="soft-panel mb-3">
+                {% csrf_token %}
+                {{ course_form.as_p }}
+                <button class="btn btn-outline-primary btn-sm">关联已有课程</button>
+            </form>
+            <form method="post" action="{% url 'class_manage_courses' teaching_class.id %}" class="soft-panel mb-3">
+                {% csrf_token %}
+                {{ manage_course_form.as_p }}
+                <button class="btn btn-outline-dark btn-sm">批量解绑 / 重分配</button>
+            </form>
+            <div class="table-responsive">
+                <table class="table table-modern mb-0">
+                    <thead>
+                        <tr>
+                            <th>课程</th>
+                            <th>学期</th>
+                            <th>作业</th>
+                            <th>已选学生</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for course in courses %}
+                            <tr>
+                                <td class="fw-semibold">{{ course.name }}</td>
+                                <td>{{ course.semester|default:'-' }}</td>
+                                <td>{{ course.assignment_total }}</td>
+                                <td>{{ course.student_total }}</td>
+                                <td><a href="{% url 'course_detail' course.id %}" class="btn btn-outline-dark btn-sm">查看课程</a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="5" class="muted">当前班级还没有关联课程。</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">学生风险排行</div>
+            {% for item in flagged_students %}
+                <div class="d-flex justify-content-between border-bottom py-2">
+                    <span>{{ item.name }}</span>
+                    <span class="fw-semibold">{{ item.score|floatformat:1 }}</span>
+                </div>
+            {% empty %}
+                <div class="muted">当前班级暂无风险排行数据。</div>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">学术诚信评分</div>
+            {% for item in integrity_ranking %}
+                <div class="d-flex justify-content-between border-bottom py-2">
+                    <span>{{ item.student }}</span>
+                    <span>{{ item.score }} / {{ item.label }}</span>
+                </div>
+            {% empty %}
+                <div class="muted">当前班级暂无评分数据。</div>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">风险分布</div>
+            <div class="mb-3">
+                <div class="d-flex justify-content-between small mb-1"><span>高风险</span><span>{{ risk_counts.high }}</span></div>
+                <div class="progress-thin"><span style="width:{% if class_metrics.result_total %}{% widthratio risk_counts.high class_metrics.result_total 100 %}{% else %}0{% endif %}%"></span></div>
+            </div>
+            <div class="mb-3">
+                <div class="d-flex justify-content-between small mb-1"><span>中风险</span><span>{{ risk_counts.medium }}</span></div>
+                <div class="progress-thin"><span style="width:{% if class_metrics.result_total %}{% widthratio risk_counts.medium class_metrics.result_total 100 %}{% else %}0{% endif %}%"></span></div>
+            </div>
+            <div>
+                <div class="d-flex justify-content-between small mb-1"><span>低风险</span><span>{{ risk_counts.low }}</span></div>
+                <div class="progress-thin"><span style="width:{% if class_metrics.result_total %}{% widthratio risk_counts.low class_metrics.result_total 100 %}{% else %}0{% endif %}%"></span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="page-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <div class="section-title mb-0">学生关系图</div>
+                <button type="button" class="btn btn-outline-dark btn-sm" onclick="exportGraphImage('class-graph', 'class_graph_{{ teaching_class.id }}.png')">导出图片</button>
+            </div>
+            <div class="muted mb-3">根据本班课程内的查重结果，按学生之间的高相似度关系生成图谱。</div>
+            <div id="class-graph" style="height:360px;border:1px solid rgba(18,52,95,.08);border-radius:16px;"></div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">班级学生</div>
+            <div class="table-responsive">
+                <table class="table table-modern mb-0">
+                    <thead>
+                        <tr>
+                            <th>学生</th>
+                            <th>加入时间</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for membership in memberships %}
+                            <tr>
+                                <td class="fw-semibold">{{ membership.student.username }}</td>
+                                <td>{{ membership.joined_at|date:'Y-m-d H:i' }}</td>
+                                <td><a href="{% url 'class_remove_student' teaching_class.id membership.id %}" class="btn btn-outline-danger btn-sm">移出</a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="3" class="muted">班级内还没有学生。</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/dist/vis-network.min.js"></script>
+<script>
+    function exportGraphImage(containerId, filename) {
+        const canvas = document.querySelector('#' + containerId + ' canvas');
+        if (!canvas) return;
+        const link = document.createElement('a');
+        link.href = canvas.toDataURL('image/png');
+        link.download = filename;
+        link.click();
+    }
+
+    const classNodes = [{% for item in relationship_nodes %}{ id: '{{ item.id|escapejs }}', label: '{{ item.label|escapejs }}' }{% if not forloop.last %}, {% endif %}{% endfor %}];
+    const classEdges = [{% for item in relationship_edges %}{ from: '{{ item.from|escapejs }}', to: '{{ item.to|escapejs }}', label: '{{ item.label|escapejs }}', value: {{ item.value }} }{% if not forloop.last %}, {% endif %}{% endfor %}];
+    if (document.getElementById('class-graph')) {
+        const classNetwork = new vis.Network(
+            document.getElementById('class-graph'),
+            { nodes: new vis.DataSet(classNodes), edges: new vis.DataSet(classEdges) },
+            {
+                physics: { stabilization: false },
+                nodes: { shape: 'dot', size: 18, color: { background: '#1f74df', border: '#103f92' }, font: { color: '#172338' } },
+                edges: { color: { color: '#9aa8bf' }, smooth: true, font: { align: 'top' } },
+                interaction: { hover: true }
+            }
+        );
+        classNetwork.on('click', function (params) {
+            if (!params.nodes.length) return;
+            const student = params.nodes[0];
+            const url = new URL("{% url 'report_list' %}", window.location.origin);
+            url.searchParams.set('q', student);
+            url.searchParams.set('class_id', '{{ teaching_class.id }}');
+            window.location.href = url.toString();
+        });
+    }
+</script>
+{% endblock %}

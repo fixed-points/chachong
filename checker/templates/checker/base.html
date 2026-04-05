@@ -1,0 +1,419 @@
+{% load checker_tags %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <title>{% block title %}作业查重管理系统{% endblock %}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        :root {
+            --bg:#f4f7fb;
+            --surface:#ffffff;
+            --surface-2:#f8fbff;
+            --surface-3:#eef4fb;
+            --text:#172338;
+            --muted:#70819a;
+            --line:rgba(18,52,95,.09);
+            --primary:#165dca;
+            --primary-2:#0f3d88;
+            --teal:#0e9f94;
+            --danger:#cb4056;
+            --warning:#d58b1f;
+            --shadow:0 18px 38px rgba(19,44,83,.08);
+            --radius:20px;
+        }
+        * { box-sizing:border-box; }
+        body {
+            margin:0;
+            min-height:100vh;
+            background:
+                radial-gradient(circle at top right, rgba(22,93,202,.11), transparent 22%),
+                radial-gradient(circle at left bottom, rgba(14,159,148,.10), transparent 24%),
+                linear-gradient(180deg, #f7faff 0%, #f2f6fb 100%);
+            color:var(--text);
+            font:13px/1.65 "Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+        }
+        a { text-decoration:none; }
+        .layout { display:flex; min-height:100vh; }
+        .sidebar {
+            width:286px;
+            background:linear-gradient(180deg,#0d1b2f 0%,#123257 48%,#15456a 100%);
+            color:#ebf3ff;
+            padding:22px 18px 18px;
+            position:sticky;
+            top:0;
+            height:100vh;
+            overflow-y:auto;
+        }
+        .brand {
+            padding:10px 12px 18px;
+            border-bottom:1px solid rgba(255,255,255,.11);
+            margin-bottom:16px;
+        }
+        .brand-label {
+            display:inline-flex;
+            align-items:center;
+            gap:8px;
+            font-size:.74rem;
+            letter-spacing:.14em;
+            text-transform:uppercase;
+            color:rgba(235,243,255,.72);
+            margin-bottom:8px;
+        }
+        .brand h1 { font-size:1.02rem; margin:0 0 6px; font-weight:800; }
+        .brand p { margin:0; font-size:.82rem; line-height:1.5; color:rgba(235,243,255,.82); }
+        .account-card {
+            padding:12px 13px;
+            border-radius:16px;
+            background:rgba(255,255,255,.08);
+            border:1px solid rgba(255,255,255,.12);
+            margin-bottom:14px;
+        }
+        .account-meta { display:flex; gap:10px; align-items:center; }
+        .avatar-dot {
+            width:36px;
+            height:36px;
+            border-radius:50%;
+            background:linear-gradient(135deg,#3f8cff,#30d0bf);
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            font-weight:700;
+            color:#fff;
+        }
+        .nav-section-title {
+            color:rgba(235,243,255,.66);
+            font-size:.7rem;
+            letter-spacing:.14em;
+            text-transform:uppercase;
+            margin:16px 10px 8px;
+            font-weight:700;
+        }
+        .side-nav { gap:4px; }
+        .side-nav .nav-link {
+            display:flex;
+            align-items:center;
+            gap:10px;
+            color:#f4f8ff;
+            border-radius:14px;
+            padding:10px 12px;
+            font-size:.9rem;
+            font-weight:500;
+            transition:.18s ease;
+        }
+        .side-nav .nav-link:hover {
+            transform:translateX(2px);
+            background:rgba(255,255,255,.10);
+            color:#fff;
+        }
+        .side-nav .nav-link.is-active {
+            background:linear-gradient(135deg, rgba(61,144,255,.28), rgba(48,208,191,.22));
+            border:1px solid rgba(255,255,255,.14);
+            box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+        }
+        .side-nav .nav-link i { font-size:.95rem; width:16px; }
+        .sidebar-footer {
+            margin-top:18px;
+            padding-top:18px;
+            border-top:1px solid rgba(255,255,255,.12);
+        }
+        .sidebar-tip {
+            margin-top:12px;
+            padding:12px;
+            border-radius:15px;
+            background:rgba(255,255,255,.08);
+            color:rgba(235,243,255,.84);
+            font-size:.8rem;
+            line-height:1.55;
+        }
+        .content { flex:1; padding:22px 22px 28px; }
+        .topbar {
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            gap:16px;
+            padding:14px 18px;
+            margin-bottom:18px;
+            border-radius:18px;
+            background:rgba(255,255,255,.82);
+            border:1px solid rgba(18,52,95,.08);
+            box-shadow:var(--shadow);
+            backdrop-filter:blur(18px);
+        }
+        .topbar-title { font-size:1rem; font-weight:800; margin-bottom:2px; }
+        .topbar-subtitle { color:var(--muted); font-size:.82rem; }
+        .topbar-meta { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+        .status-pill {
+            display:inline-flex;
+            align-items:center;
+            gap:6px;
+            padding:6px 10px;
+            border-radius:999px;
+            background:var(--surface-2);
+            border:1px solid var(--line);
+            color:var(--text);
+            font-size:.78rem;
+            font-weight:600;
+        }
+        .status-pill.ready { color:#0f7d62; background:rgba(14,159,148,.09); border-color:rgba(14,159,148,.18); }
+        .status-pill.fallback { color:#9b6414; background:rgba(213,139,31,.10); border-color:rgba(213,139,31,.18); }
+        .page-card, .metric-card, .hero-card {
+            background:var(--surface);
+            border:1px solid var(--line);
+            border-radius:var(--radius);
+            box-shadow:var(--shadow);
+        }
+        .hero-card {
+            position:relative;
+            overflow:hidden;
+            background:linear-gradient(135deg,#0f3e90 0%, #1a6dd8 58%, #14a79a 100%);
+            color:#fff;
+        }
+        .hero-card:before {
+            content:"";
+            position:absolute;
+            inset:auto -60px -80px auto;
+            width:220px;
+            height:220px;
+            border-radius:50%;
+            background:rgba(255,255,255,.12);
+        }
+        .hero-card .text-muted { color:rgba(255,255,255,.84)!important; }
+        .metric-card { padding:18px; }
+        .metric-value { font-size:1.52rem; font-weight:800; line-height:1.05; margin-bottom:4px; color:var(--primary-2); }
+        .metric-label { color:var(--muted); font-size:.84rem; }
+        .section-title { font-size:.98rem; font-weight:800; margin-bottom:14px; }
+        .soft-panel {
+            background:var(--surface-2);
+            border:1px solid rgba(22,93,202,.06);
+            border-radius:16px;
+            padding:14px;
+        }
+        .soft-grid {
+            display:grid;
+            grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));
+            gap:14px;
+        }
+        .table-modern thead th {
+            border-bottom:none;
+            color:var(--muted);
+            font-weight:700;
+            font-size:.82rem;
+            padding-bottom:11px;
+        }
+        .table-modern tbody td {
+            vertical-align:middle;
+            border-color:var(--line);
+            padding-top:12px;
+            padding-bottom:12px;
+        }
+        .list-tile {
+            border:1px solid var(--line);
+            border-radius:16px;
+            padding:15px;
+            background:#fff;
+        }
+        .mini-kicker {
+            display:inline-flex;
+            align-items:center;
+            gap:6px;
+            color:var(--muted);
+            font-size:.76rem;
+            letter-spacing:.08em;
+            text-transform:uppercase;
+            margin-bottom:8px;
+        }
+        .analysis-list { margin:0; padding-left:1.15rem; }
+        .analysis-list li { margin-bottom:.5rem; }
+        .report-box {
+            min-height:280px;
+            background:linear-gradient(180deg,#111a2d 0%,#14243d 100%);
+            color:#eef5ff;
+            border-radius:18px;
+            padding:18px;
+            white-space:pre-wrap;
+            word-break:break-word;
+            border:1px solid rgba(255,255,255,.05);
+        }
+        .report-box mark {
+            background:linear-gradient(180deg, rgba(255,208,79,.92), rgba(255,179,71,.92));
+            color:#1b2331;
+            padding:0 .08rem;
+            border-radius:4px;
+        }
+        .signal-card {
+            border:1px solid var(--line);
+            border-radius:16px;
+            padding:14px;
+            background:#fff;
+            height:100%;
+        }
+        .progress-thin {
+            height:7px;
+            border-radius:999px;
+            background:#e8eef7;
+            overflow:hidden;
+        }
+        .progress-thin > span {
+            display:block;
+            height:100%;
+            border-radius:inherit;
+            background:linear-gradient(90deg,#1b70dd 0%,#21baa8 100%);
+        }
+        .muted { color:var(--muted); }
+        .form-control, .form-select {
+            border-radius:13px;
+            border-color:rgba(18,52,95,.12);
+            padding:.66rem .82rem;
+            font-size:.92rem;
+        }
+        .btn {
+            border-radius:12px;
+            font-size:.88rem;
+            padding:.55rem .95rem;
+            font-weight:600;
+        }
+        .btn-primary {
+            background:linear-gradient(135deg,#155bc7 0%, #1d7be2 100%);
+            border:none;
+        }
+        .auth-shell {
+            min-height:100vh;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            padding:26px;
+        }
+        .auth-card {
+            width:min(520px,100%);
+            background:rgba(255,255,255,.94);
+            border:1px solid var(--line);
+            border-radius:24px;
+            box-shadow:var(--shadow);
+            overflow:hidden;
+        }
+        .auth-banner {
+            padding:22px 24px 0;
+            color:var(--text);
+        }
+        canvas { max-width:100%; }
+        @media (max-width: 991px) {
+            .layout { flex-direction:column; }
+            .sidebar { width:100%; position:static; height:auto; }
+            .content { padding:16px; }
+            .topbar { flex-direction:column; align-items:flex-start; }
+            .topbar-meta { justify-content:flex-start; }
+        }
+    </style>
+</head>
+<body>
+{% if request.user.is_authenticated %}
+{% semantic_overview as semantic_status %}
+<div class="layout">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-label"><i class="bi bi-grid-1x2-fill"></i> Academic Integrity</div>
+            <h1>作业查重管理系统</h1>
+            <p>围绕课程、作业、任务与报告构建的一站式查重平台。</p>
+        </div>
+        <div class="account-card">
+            <div class="account-meta">
+                <div class="avatar-dot">{{ request.user.username|slice:":1"|upper }}</div>
+                <div>
+                    <div class="fw-semibold">{{ request.user.username }}</div>
+                    <div class="small text-white-50">{{ request.user.profile.get_role_display }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="nav-section-title">工作台</div>
+        <nav class="nav flex-column side-nav">
+            <a class="nav-link {% active_nav 'dashboard' %}" href="{% url 'dashboard' %}"><i class="bi bi-house-door"></i><span>仪表盘</span></a>
+            <a class="nav-link {% active_nav 'analytics' %}" href="{% url 'analytics' %}"><i class="bi bi-bar-chart"></i><span>统计分析</span></a>
+            {% if request.user.profile.role == 'teacher' %}
+                <a class="nav-link {% active_nav 'scoring_config' %}" href="{% url 'scoring_config' %}"><i class="bi bi-sliders"></i><span>评分策略</span></a>
+            {% endif %}
+            <a class="nav-link {% active_nav 'profile_center' %}" href="{% url 'profile_center' %}"><i class="bi bi-person-circle"></i><span>个人中心</span></a>
+        </nav>
+
+        <div class="nav-section-title">教学管理</div>
+        <nav class="nav flex-column side-nav">
+            {% if request.user.profile.role == 'teacher' %}
+                <a class="nav-link {% active_nav 'class_list' 'class_detail' 'class_create' 'class_edit' %}" href="{% url 'class_list' %}"><i class="bi bi-people-fill"></i><span>班级管理</span></a>
+            {% endif %}
+            <a class="nav-link {% active_nav 'course_list' 'course_detail' 'course_create' 'course_edit' %}" href="{% url 'course_list' %}"><i class="bi bi-journal-bookmark"></i><span>课程管理</span></a>
+            <a class="nav-link {% active_nav 'assignment_list' 'assignment_detail' 'assignment_create' 'assignment_edit' %}" href="{% url 'assignment_list' %}"><i class="bi bi-ui-checks-grid"></i><span>作业中心</span></a>
+            <a class="nav-link {% active_nav 'submission_list' 'submission_create' %}" href="{% url 'submission_list' %}"><i class="bi bi-cloud-arrow-up"></i><span>提交中心</span></a>
+            {% if request.user.profile.role == 'teacher' %}
+                <a class="nav-link {% active_nav 'user_list' 'user_edit' %}" href="{% url 'user_list' %}"><i class="bi bi-people"></i><span>用户管理</span></a>
+            {% endif %}
+        </nav>
+
+        <div class="nav-section-title">查重业务</div>
+        <nav class="nav flex-column side-nav">
+            <a class="nav-link {% active_nav 'check_task_list' 'check_task_detail' %}" href="{% url 'check_task_list' %}"><i class="bi bi-diagram-3"></i><span>查重任务</span></a>
+            <a class="nav-link {% active_nav 'report_list' 'result_detail' %}" href="{% url 'report_list' %}"><i class="bi bi-file-earmark-text"></i><span>报告中心</span></a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <a class="btn btn-outline-light w-100" href="{% url 'logout' %}"><i class="bi bi-box-arrow-right me-1"></i>退出登录</a>
+            <div class="sidebar-tip">
+                {% if semantic_status.enabled %}
+                    当前环境已启用深度语义编码，可用于增强文本改写型相似检测。
+                {% else %}
+                    深度语义编码当前不可用，系统会自动退回传统文本与代码算法，不影响主流程使用。
+                {% endif %}
+            </div>
+        </div>
+    </aside>
+
+    <main class="content">
+        <div class="topbar">
+            <div>
+                <div class="topbar-title">课程作业查重后台</div>
+                <div class="topbar-subtitle">支持课程管理、批量查重、逐句分析与任务级汇总报告</div>
+            </div>
+            <div class="topbar-meta">
+                <span class="status-pill {% if semantic_status.enabled %}ready{% else %}fallback{% endif %}">
+                    <i class="bi {% if semantic_status.enabled %}bi-cpu{% else %}bi-exclamation-triangle{% endif %}"></i>
+                    深度语义{% if semantic_status.enabled %}已启用{% else %}降级运行{% endif %}
+                </span>
+                {% if request.user.profile.role == 'teacher' %}
+                    <form method="post" action="{% url 'semantic_toggle' %}" class="m-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button class="btn btn-outline-dark btn-sm" type="submit">
+                            {% if semantic_status.enabled %}关闭深度语义{% else %}启用深度语义{% endif %}
+                        </button>
+                    </form>
+                {% endif %}
+                <span class="status-pill"><i class="bi bi-person"></i>{{ request.user.username }}</span>
+            </div>
+        </div>
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+        {% endfor %}
+        {% block content %}{% endblock %}
+    </main>
+</div>
+{% else %}
+<div class="auth-shell">
+    <div class="auth-card">
+        <div class="auth-banner">
+            <div class="mini-kicker"><i class="bi bi-shield-lock"></i> Sign In</div>
+            <h2 class="h4 fw-bold mb-1">作业查重系统</h2>
+            <div class="muted">精简注册、双角色流程、文本与代码双模态查重。</div>
+        </div>
+        <div class="p-4 p-lg-5">
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }}">{{ message }}</div>
+            {% endfor %}
+            {% block auth_content %}{% endblock %}
+        </div>
+    </div>
+</div>
+{% endif %}
+</body>
+</html>

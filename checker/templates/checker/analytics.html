@@ -1,0 +1,222 @@
+{% extends 'checker/base.html' %}
+{% load checker_tags %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div>
+        <div class="mini-kicker"><i class="bi bi-bar-chart-line"></i> Analytics</div>
+        <h1 class="h3 mb-1">统计分析中心</h1>
+        <div class="muted">围绕查重任务、风险结果、深度语义增强和学生关系图做全局观察。</div>
+    </div>
+    <div class="status-pill {% if semantic_status.enabled %}ready{% else %}fallback{% endif %}">
+        <i class="bi {% if semantic_status.enabled %}bi-cpu{% else %}bi-exclamation-triangle{% endif %}"></i>
+        {{ semantic_status.message|truncatechars:48 }}
+    </div>
+</div>
+
+<div class="page-card p-4 mb-4">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-lg-4">
+            <label class="form-label">按课程筛选</label>
+            <select name="course_id" class="form-select">
+                <option value="">全部课程</option>
+                {% for course in course_options %}
+                    <option value="{{ course.id }}" {% if selected_course_id == course.id|stringformat:'s' %}selected{% endif %}>{{ course.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-lg-4">
+            <label class="form-label">按作业筛选</label>
+            <select name="assignment_id" class="form-select">
+                <option value="">全部作业</option>
+                {% for assignment in assignment_options %}
+                    <option value="{{ assignment.id }}" {% if selected_assignment_id == assignment.id|stringformat:'s' %}selected{% endif %}>{{ assignment.title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-lg-4 d-grid">
+            <button class="btn btn-primary">更新统计视图</button>
+        </div>
+    </form>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-sm-6 col-xl-3"><div class="metric-card"><div class="metric-value">{{ assignments_total }}</div><div class="metric-label">作业数</div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="metric-card"><div class="metric-value">{{ submissions_total }}</div><div class="metric-label">提交数</div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="metric-card"><div class="metric-value">{{ tasks_total }}</div><div class="metric-label">任务数</div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="metric-card"><div class="metric-value">{{ results_total }}</div><div class="metric-label">报告数</div></div></div>
+</div>
+
+<div class="page-card p-4 mb-4">
+    <div class="row g-3 align-items-center">
+        <div class="col-lg-8">
+            <div class="section-title mb-1">深度语义能力概况</div>
+            <div class="muted">当前系统采用基于 Transformer 的多语种句向量模型，对文本句段进行语义编码；它擅长识别同义改写、语序调整和低字面重合但高语义接近的内容，优势是语义泛化能力强、适合中文作业场景，并能与传统词汇特征融合提升查重解释力。</div>
+        </div>
+        <div class="col-lg-4">
+            <div class="soft-panel">
+                <div class="small muted">语义增强结果数</div>
+                <div class="fw-bold fs-4">{{ semantic_results_total }}</div>
+                <div class="small muted mt-1">模型：{{ semantic_status.model_name|default:'未启用' }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">总体指标</div>
+            <div class="soft-panel mb-3">
+                <div class="small muted">平均相似度</div>
+                <div class="fw-bold fs-5">{{ summary.avg_similarity|default:0|percentage }}</div>
+            </div>
+            <div class="soft-panel mb-3">
+                <div class="small muted">最高相似度</div>
+                <div class="fw-bold fs-5">{{ summary.max_similarity|default:0|percentage }}</div>
+            </div>
+            <div class="soft-panel">
+                <div class="small muted">当前筛选</div>
+                <div class="fw-semibold mt-1">
+                    {% if selected_assignment_id %}作业视角{% elif selected_course_id %}课程视角{% else %}全局视角{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">风险分布图</div>
+            <canvas id="riskChart" height="210"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">提交类型图</div>
+            <canvas id="typeChart" height="210"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">解析状态</div>
+            <canvas id="parseChart" height="220"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">最高可疑结果</div>
+            {% for result in top_results %}
+                <div class="list-tile mb-3">
+                    <div class="fw-semibold">{{ result.left_submission.student.username }} vs {{ result.right_submission.student.username }}</div>
+                    <div class="small muted">{{ result.assignment.title }}</div>
+                    <div class="small muted mt-2">精查 {{ result.similarity|percentage }} · 粗筛 {{ result.quick_similarity|percentage }}</div>
+                    <a href="{% url 'result_detail' result.id %}" class="btn btn-outline-dark btn-sm mt-3">查看详情</a>
+                </div>
+            {% empty %}
+                <div class="muted">暂无结果数据。</div>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">智能评分排行</div>
+            {% for item in integrity_ranking %}
+                <div class="d-flex justify-content-between border-bottom py-2">
+                    <span>{{ item.student }}</span>
+                    <span>{{ item.score }} · {{ item.label }}</span>
+                </div>
+            {% empty %}
+                <div class="muted">暂无智能评分数据。</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="page-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div class="section-title mb-0">学生关系图</div>
+        <button type="button" class="btn btn-outline-dark btn-sm" onclick="exportGraphImage('analytics-graph', 'analytics_graph.png')">导出图片</button>
+    </div>
+    <div class="muted mb-3">可以按课程或作业筛选关系图，观察当前范围内学生之间的高相似度连边。</div>
+    <div id="analytics-graph" style="height:360px;border:1px solid rgba(18,52,95,.08);border-radius:16px;"></div>
+</div>
+
+<div class="page-card p-4">
+    <div class="section-title">算法分布</div>
+    <canvas id="algorithmChart" height="110"></canvas>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/dist/vis-network.min.js"></script>
+<script>
+    function exportGraphImage(containerId, filename) {
+        const canvas = document.querySelector('#' + containerId + ' canvas');
+        if (!canvas) return;
+        const link = document.createElement('a');
+        link.href = canvas.toDataURL('image/png');
+        link.download = filename;
+        link.click();
+    }
+
+    const riskLabels = [{% for item in risk_chart %}'{{ item.label|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}];
+    const riskValues = [{% for item in risk_chart %}{{ item.total }}{% if not forloop.last %}, {% endif %}{% endfor %}];
+    const typeLabels = [{% for item in type_chart %}'{{ item.label|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}];
+    const typeValues = [{% for item in type_chart %}{{ item.total }}{% if not forloop.last %}, {% endif %}{% endfor %}];
+    const parseLabels = [{% for item in parse_chart %}'{{ item.label|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}];
+    const parseValues = [{% for item in parse_chart %}{{ item.total }}{% if not forloop.last %}, {% endif %}{% endfor %}];
+    const algorithmLabels = [{% for item in algorithm_chart %}'{{ item.label|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}];
+    const algorithmValues = [{% for item in algorithm_chart %}{{ item.total }}{% if not forloop.last %}, {% endif %}{% endfor %}];
+
+    const chartBase = {
+        plugins: { legend: { labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { ticks: { font: { size: 11 } } } }
+    };
+
+    new Chart(document.getElementById('riskChart'), {
+        type: 'doughnut',
+        data: { labels: riskLabels, datasets: [{ data: riskValues, backgroundColor: ['#d84e64', '#e5a33b', '#25a670'], borderWidth: 0 }] },
+        options: { plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } }, cutout: '64%' }
+    });
+
+    new Chart(document.getElementById('typeChart'), {
+        type: 'bar',
+        data: { labels: typeLabels, datasets: [{ label: '提交数', data: typeValues, backgroundColor: ['#1f74df', '#18a999', '#94a3b8'], borderRadius: 10 }] },
+        options: chartBase
+    });
+
+    new Chart(document.getElementById('parseChart'), {
+        type: 'polarArea',
+        data: { labels: parseLabels, datasets: [{ data: parseValues, backgroundColor: ['rgba(37,166,112,.75)', 'rgba(229,163,59,.75)', 'rgba(216,78,100,.75)'], borderWidth: 0 }] },
+        options: { plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } } }
+    });
+
+    new Chart(document.getElementById('algorithmChart'), {
+        type: 'bar',
+        data: { labels: algorithmLabels, datasets: [{ label: '结果数', data: algorithmValues, backgroundColor: ['#1f74df', '#14a79a', '#d84e64', '#94a3b8'], borderRadius: 10 }] },
+        options: chartBase
+    });
+
+    const relationshipNodes = [{% for item in relationship_nodes %}{ id: '{{ item.id|escapejs }}', label: '{{ item.label|escapejs }}' }{% if not forloop.last %}, {% endif %}{% endfor %}];
+    const relationshipEdges = [{% for item in relationship_edges %}{ from: '{{ item.from|escapejs }}', to: '{{ item.to|escapejs }}', label: '{{ item.label|escapejs }}', value: {{ item.value }} }{% if not forloop.last %}, {% endif %}{% endfor %}];
+    if (document.getElementById('analytics-graph')) {
+        const analyticsNetwork = new vis.Network(
+            document.getElementById('analytics-graph'),
+            { nodes: new vis.DataSet(relationshipNodes), edges: new vis.DataSet(relationshipEdges) },
+            {
+                physics: { stabilization: false },
+                nodes: { shape: 'dot', size: 18, color: { background: '#14a79a', border: '#0f7c72' }, font: { color: '#172338' } },
+                edges: { color: { color: '#9aa8bf' }, smooth: true, font: { align: 'top' } }
+            }
+        );
+        analyticsNetwork.on('click', function (params) {
+            if (!params.nodes.length) return;
+            const student = params.nodes[0];
+            const url = new URL("{% url 'report_list' %}", window.location.origin);
+            url.searchParams.set('q', student);
+            window.location.href = url.toString();
+        });
+    }
+</script>
+{% endblock %}

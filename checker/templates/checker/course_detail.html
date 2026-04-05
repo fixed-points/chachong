@@ -1,0 +1,125 @@
+{% extends 'checker/base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+        <h1 class="mb-1">{{ course.name }}</h1>
+        <div class="muted">
+            {{ course.code }}
+            {% if course.semester %} · {{ course.semester }}{% endif %}
+            · {{ course.get_status_display }}
+            {% if course.teaching_class %} · 班级 {{ course.teaching_class.name }}{% endif %}
+        </div>
+    </div>
+    {% if role == 'teacher' %}
+        <div class="d-flex gap-2 flex-wrap">
+            <a class="btn btn-outline-primary" href="{% url 'course_edit' course.id %}">编辑课程</a>
+            <a class="btn btn-outline-danger" href="{% url 'course_delete' course.id %}">删除课程</a>
+            {% if course.teaching_class %}
+                <a class="btn btn-outline-dark" href="{% url 'course_sync_class_members' course.id %}">同步班级学生</a>
+            {% endif %}
+            <a class="btn btn-outline-dark" href="{% url 'announcement_create' course.id %}">发布公告</a>
+            <a class="btn btn-primary" href="{% url 'assignment_create' course.id %}">发布作业</a>
+        </div>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="page-card p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <div class="section-title mb-0">课程公告</div>
+                {% if role == 'teacher' %}
+                    <a href="{% url 'announcement_create' course.id %}" class="btn btn-outline-primary btn-sm">新增公告</a>
+                {% endif %}
+            </div>
+            {% for announcement in announcements %}
+                <div class="list-tile mb-3">
+                    <div class="d-flex justify-content-between align-items-start gap-3">
+                        <div>
+                            <div class="fw-semibold">{{ announcement.title }}</div>
+                            <div class="small muted mt-1">{{ announcement.created_by.username }} · {{ announcement.created_at|date:'Y-m-d H:i' }}</div>
+                        </div>
+                        {% if role == 'teacher' %}
+                            <a href="{% url 'announcement_delete' announcement.id %}" class="btn btn-outline-danger btn-sm">删除</a>
+                        {% endif %}
+                    </div>
+                    <div class="mt-3">{{ announcement.content|linebreaksbr }}</div>
+                </div>
+            {% empty %}
+                <div class="muted">暂无课程公告。</div>
+            {% endfor %}
+        </div>
+
+        <div class="page-card p-4 mb-4">
+            <div class="section-title">课程说明</div>
+            <p class="mb-2">{{ course.description|default:'暂无课程说明。' }}</p>
+            <div class="small muted">任课教师：{{ course.teacher.username }}</div>
+            {% if course.teaching_class %}
+                <div class="small muted">所属班级：<a href="{% url 'class_detail' course.teaching_class.id %}">{{ course.teaching_class.name }}</a></div>
+            {% endif %}
+        </div>
+
+        <div class="page-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <div class="section-title mb-0">作业列表</div>
+                {% if role == 'teacher' %}
+                    <a href="{% url 'assignment_create' course.id %}" class="btn btn-primary btn-sm">发布作业</a>
+                {% endif %}
+            </div>
+            <div class="table-responsive">
+                <table class="table table-modern mb-0">
+                    <thead>
+                        <tr>
+                            <th>作业</th>
+                            <th>类型</th>
+                            <th>提交数</th>
+                            <th>任务数</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for assignment in assignments %}
+                            <tr>
+                                <td class="fw-semibold">{{ assignment.title }}</td>
+                                <td>{{ assignment.get_expected_type_display }}</td>
+                                <td>{{ assignment.submission_total }}</td>
+                                <td>{{ assignment.task_total }}</td>
+                                <td><a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-outline-dark btn-sm">详情</a></td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="5" class="muted">暂无作业数据。</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="page-card p-4 mb-4">
+            <div class="section-title">选课学生</div>
+            {% for enrollment in students %}
+                <div class="list-tile mb-3">{{ enrollment.student.username }}</div>
+            {% empty %}
+                <div class="muted">暂无学生加入。</div>
+            {% endfor %}
+        </div>
+
+        {% if course.teaching_class %}
+            <div class="page-card p-4">
+                <div class="section-title">班级同步状态</div>
+                <div class="soft-panel mb-3">
+                    <div class="small muted">班级人数</div>
+                    <div class="fw-semibold mt-1">{{ class_member_total }}</div>
+                </div>
+                <div class="soft-panel mb-3">
+                    <div class="small muted">课程已选人数</div>
+                    <div class="fw-semibold mt-1">{{ students|length }}</div>
+                </div>
+                <div class="small muted">如果班级学生尚未全部进入课程，可使用“同步班级学生”一键导入。</div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

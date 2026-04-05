@@ -1,0 +1,49 @@
+{% extends 'checker/base.html' %}
+
+{% block content %}
+<div class="mb-4">
+    <h1 class="mb-1">个人中心</h1>
+    <div class="muted">查看账号信息、最近提交和最近任务记录。</div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">账号信息</div>
+            <div class="soft-panel">
+                <div class="mb-2"><span class="muted">用户名：</span>{{ request.user.username }}</div>
+                <div class="mb-2"><span class="muted">角色：</span>{{ request.user.profile.get_role_display }}</div>
+                <div><span class="muted">最后登录：</span>{{ request.user.last_login|date:'Y-m-d H:i' }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">最近提交</div>
+            {% for item in submissions %}
+                <div class="list-tile mb-3">
+                    <div class="fw-semibold">{{ item.assignment.title }}</div>
+                    <div class="small muted">{{ item.original_name }}</div>
+                </div>
+            {% empty %}
+                <div class="muted">暂无提交记录。</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">最近任务</div>
+            {% for task in tasks %}
+                <div class="list-tile mb-3">
+                    <div class="fw-semibold">{{ task.assignment.title }}</div>
+                    <div class="small muted">{{ task.get_status_display }}</div>
+                </div>
+            {% empty %}
+                <div class="muted">暂无任务记录。</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

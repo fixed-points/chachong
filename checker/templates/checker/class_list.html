@@ -1,0 +1,47 @@
+{% extends 'checker/base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="mb-1">班级管理</h1>
+        <div class="muted">按班级组织学生、课程与查重风险，便于教师从教学管理视角查看整体情况。</div>
+    </div>
+    <a href="{% url 'class_create' %}" class="btn btn-primary">创建班级</a>
+</div>
+
+<div class="row g-3">
+    {% for item in classes %}
+        <div class="col-lg-6 col-xl-4">
+            <div class="page-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+                    <div>
+                        <div class="fw-semibold fs-5">{{ item.name }}</div>
+                        <div class="small muted mt-1">{{ item.code }}</div>
+                    </div>
+                    <span class="badge bg-light text-dark border">{{ item.student_total }} 名学生</span>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <div class="soft-panel">
+                            <div class="small muted">关联课程</div>
+                            <div class="fw-semibold mt-1">{{ item.course_total }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="soft-panel">
+                            <div class="small muted">成员规模</div>
+                            <div class="fw-semibold mt-1">{{ item.student_total }}</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="small muted mb-3">{{ item.description|default:'暂未填写班级说明。'|truncatechars:72 }}</div>
+                <a href="{% url 'class_detail' item.id %}" class="btn btn-outline-dark btn-sm">进入班级</a>
+            </div>
+        </div>
+    {% empty %}
+        <div class="col-12">
+            <div class="page-card p-4 muted">当前还没有班级数据。</div>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

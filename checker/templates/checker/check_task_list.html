@@ -1,0 +1,66 @@
+{% extends 'checker/base.html' %}
+{% load checker_tags %}
+
+{% block content %}
+<div class="mb-4">
+    <h1 class="h3 mb-1">查重任务</h1>
+    <div class="muted">按任务维度跟踪每次批量查重的执行结果、可疑对数量和最高相似度，并支持快速筛选。</div>
+</div>
+
+<div class="page-card p-4 mb-4">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-lg-8">
+            <label class="form-label">关键词检索</label>
+            <input type="text" name="q" class="form-control" value="{{ keyword }}" placeholder="输入任务编号、作业名或课程名">
+        </div>
+        <div class="col-lg-2">
+            <label class="form-label">状态</label>
+            <select name="status" class="form-select">
+                <option value="">全部</option>
+                <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>待执行</option>
+                <option value="running" {% if selected_status == 'running' %}selected{% endif %}>执行中</option>
+                <option value="completed" {% if selected_status == 'completed' %}selected{% endif %}>已完成</option>
+                <option value="failed" {% if selected_status == 'failed' %}selected{% endif %}>失败</option>
+            </select>
+        </div>
+        <div class="col-lg-2 d-grid">
+            <button class="btn btn-primary">筛选任务</button>
+        </div>
+    </form>
+</div>
+
+<div class="page-card p-4">
+    <div class="table-responsive">
+        <table class="table table-modern mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>作业</th>
+                    <th>状态</th>
+                    <th>提交数</th>
+                    <th>可疑对数</th>
+                    <th>最高相似度</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for task in tasks %}
+                    <tr>
+                        <td>#{{ task.id }}</td>
+                        <td class="fw-semibold">{{ task.assignment.title }}</td>
+                        <td><span class="badge bg-{{ task.status|risk_badge }}">{{ task.get_status_display }}</span></td>
+                        <td>{{ task.submission_count }}</td>
+                        <td>{{ task.suspicious_pairs_count }}</td>
+                        <td>{{ task.highest_similarity|percentage }}</td>
+                        <td><a href="{% url 'check_task_detail' task.id %}" class="btn btn-outline-dark btn-sm">详情</a></td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="7" class="muted">暂无符合条件的查重任务。</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

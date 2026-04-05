@@ -1,0 +1,21 @@
+{% extends 'checker/base.html' %}
+
+{% block title %}登录 | 作业查重管理系统{% endblock %}
+
+{% block auth_content %}
+<div class="text-center mb-4">
+    <div class="small text-uppercase text-primary fw-semibold mb-2">Sign In</div>
+    <h1 class="h3 mb-2">登录系统</h1>
+    <div class="muted">进入课程管理、批量查重和报告分析后台。</div>
+</div>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="btn btn-primary w-100">登录</button>
+</form>
+
+<div class="mt-4 text-center">
+    <a href="{% url 'register' %}">没有账号？立即注册</a>
+</div>
+{% endblock %}

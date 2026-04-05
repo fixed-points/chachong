@@ -1,0 +1,21 @@
+{% extends 'checker/base.html' %}
+
+{% block title %}注册 | 作业查重管理系统{% endblock %}
+
+{% block auth_content %}
+<div class="text-center mb-4">
+    <div class="small text-uppercase text-primary fw-semibold mb-2">Create Account</div>
+    <h1 class="h3 mb-2">创建账号</h1>
+    <div class="muted">仅需用户名、密码和角色即可进入系统。</div>
+</div>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="btn btn-primary w-100">注册并进入系统</button>
+</form>
+
+<div class="mt-4 text-center">
+    <a href="{% url 'login' %}">已有账号？返回登录</a>
+</div>
+{% endblock %}

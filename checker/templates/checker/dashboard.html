@@ -1,0 +1,165 @@
+{% extends 'checker/base.html' %}
+{% load checker_tags %}
+
+{% block content %}
+<div class="hero-card p-4 p-lg-5 mb-4">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <div class="mini-kicker text-white"><i class="bi bi-stars"></i> Smart Workflow</div>
+            <div class="h4 fw-bold mb-3">面向教学场景的多模态作业查重平台</div>
+            <p class="text-muted mb-0">系统按“课程管理、作业发布、学生提交、批量查重、智能报告”五条主线组织业务，兼顾文本与代码两类作业，并支持逐项可疑分析和任务级汇总。</p>
+        </div>
+        <div class="col-lg-5">
+            <div class="soft-panel text-dark">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="fw-semibold">算法状态</div>
+                    <span class="badge bg-{% if semantic_status.enabled %}success{% else %}warning{% endif %}">
+                        {% if semantic_status.enabled %}深度语义已启用{% else %}传统模式运行{% endif %}
+                    </span>
+                </div>
+                <div class="small muted mb-3">{{ semantic_status.message }}</div>
+                <div class="small">文本：SimHash + TF-IDF{% if semantic_status.enabled %} + 深度语义编码{% endif %}</div>
+                <div class="small">代码：SimHash + Tokenization + LCS</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-sm-6 col-xl-3"><div class="metric-card"><div class="metric-value">{{ stats.course_total }}</div><div class="metric-label">课程总数</div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="metric-card"><div class="metric-value">{{ stats.assignment_total }}</div><div class="metric-label">作业总数</div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="metric-card"><div class="metric-value">{{ stats.submission_total }}</div><div class="metric-label">提交总数</div></div></div>
+    <div class="col-sm-6 col-xl-3"><div class="metric-card"><div class="metric-value">{{ stats.result_total }}</div><div class="metric-label">报告总数</div></div></div>
+</div>
+
+<div class="page-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <div class="section-title mb-1">能力矩阵</div>
+            <div class="muted">根据任务书和开题报告中的目标，对系统核心能力做模块化落地。</div>
+        </div>
+    </div>
+    <div class="soft-grid">
+        {% for item in capability_cards %}
+            <div class="signal-card">
+                <div class="fw-semibold mb-2">{{ item.title }}</div>
+                <div class="small mb-2">{{ item.summary }}</div>
+                <div class="small muted">{{ item.meta }}</div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+{% if role == 'student' and discoverable_courses %}
+    <div class="page-card p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <div class="section-title mb-1">可加入课程</div>
+                <div class="muted">学生端可直接发现教师已发布且处于进行中的课程。</div>
+            </div>
+            <a href="{% url 'course_list' %}" class="btn btn-outline-primary btn-sm">进入课程中心</a>
+        </div>
+        <div class="row g-3">
+            {% for course in discoverable_courses %}
+                <div class="col-lg-6">
+                    <div class="list-tile h-100">
+                        <div class="d-flex justify-content-between align-items-start gap-3">
+                            <div>
+                                <div class="fw-semibold">{{ course.name }}</div>
+                                <div class="small muted mt-1">{{ course.code }} · {{ course.teacher.username }}</div>
+                            </div>
+                            <span class="badge bg-light text-dark border">进行中</span>
+                        </div>
+                        <div class="small muted mt-3">作业 {{ course.assignment_total }} 项 · 当前已加入 {{ course.student_total }} 人</div>
+                        <a href="{% url 'course_join_direct' course.id %}" class="btn btn-primary btn-sm mt-3">加入课程</a>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-xl-4">
+        <div class="page-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <div class="section-title mb-1">课程工作台</div>
+                    <div class="muted">从课程进入整条业务链。</div>
+                </div>
+                {% if role == 'teacher' %}
+                    <a class="btn btn-primary btn-sm" href="{% url 'course_create' %}">创建课程</a>
+                {% endif %}
+            </div>
+            {% if role == 'student' %}
+                <form method="post" action="{% url 'course_join' %}" class="soft-panel mb-3">
+                    {% csrf_token %}
+                    {{ join_form.as_p }}
+                    <button class="btn btn-outline-primary w-100">按课程代码加入</button>
+                </form>
+            {% endif %}
+            {% for course in courses %}
+                <div class="list-tile mb-3">
+                    <div class="fw-semibold">{{ course.name }}</div>
+                    <div class="small muted">{{ course.code }}{% if course.semester %} · {{ course.semester }}{% endif %}</div>
+                    <div class="small muted mt-2">
+                        {% if role == 'teacher' %}学生 {{ course.student_total }} 人 · {% endif %}作业 {{ course.assignment_total }} 项
+                    </div>
+                    <a href="{% url 'course_detail' course.id %}" class="btn btn-outline-dark btn-sm mt-3">进入课程</a>
+                </div>
+            {% empty %}
+                <div class="muted">暂无课程数据。</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="page-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <div class="section-title mb-1">最近作业</div>
+                    <div class="muted">查看当前作业发布与提交状态。</div>
+                </div>
+                <a href="{% url 'assignment_list' %}" class="btn btn-outline-primary btn-sm">全部作业</a>
+            </div>
+            {% for assignment in assignments %}
+                <div class="list-tile mb-3">
+                    <div class="fw-semibold">{{ assignment.title }}</div>
+                    <div class="small muted">{{ assignment.course.name }} · {{ assignment.get_expected_type_display }}</div>
+                    <div class="small muted mt-2">提交 {{ assignment.submission_total }} 份 · 任务 {{ assignment.task_total }} 个</div>
+                    <a href="{% url 'assignment_detail' assignment.id %}" class="btn btn-outline-dark btn-sm mt-3">查看详情</a>
+                </div>
+            {% empty %}
+                <div class="muted">暂无作业数据。</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="page-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <div class="section-title mb-1">最近任务</div>
+                    <div class="muted">聚焦查重任务执行情况与风险结果。</div>
+                </div>
+                <a href="{% url 'check_task_list' %}" class="btn btn-outline-primary btn-sm">全部任务</a>
+            </div>
+            {% for task in recent_tasks %}
+                <div class="list-tile mb-3">
+                    <div class="d-flex justify-content-between align-items-start gap-3">
+                        <div>
+                            <div class="fw-semibold">{{ task.assignment.title }}</div>
+                            <div class="small muted mt-1">任务 #{{ task.id }} · {{ task.assignment.course.name }}</div>
+                        </div>
+                        <span class="badge bg-{{ task.status|risk_badge }}">{{ task.get_status_display }}</span>
+                    </div>
+                    <div class="small muted mt-3">最高 {{ task.highest_similarity|percentage }} · 可疑 {{ task.suspicious_pairs_count }} 组</div>
+                    <a href="{% url 'check_task_detail' task.id %}" class="btn btn-outline-dark btn-sm mt-3">查看任务</a>
+                </div>
+            {% empty %}
+                <div class="muted">暂无任务数据。</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

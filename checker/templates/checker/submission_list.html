@@ -1,0 +1,49 @@
+{% extends 'checker/base.html' %}
+
+{% block content %}
+<div class="mb-4">
+    <h1 class="mb-1">提交中心</h1>
+    <div class="muted">展示所有提交文件的类型识别结果、解析状态和内容统计信息。</div>
+</div>
+
+<div class="page-card p-4">
+    <div class="table-responsive">
+        <table class="table table-modern mb-0">
+            <thead>
+                <tr>
+                    <th>作业</th>
+                    {% if role == 'teacher' %}<th>学生</th>{% endif %}
+                    <th>文件名</th>
+                    <th>类型</th>
+                    <th>解析状态</th>
+                    <th>字数</th>
+                    <th>令牌数</th>
+                    <th>成绩</th>
+                    <th>评语</th>
+                    <th>智能评分</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for submission in submissions %}
+                    <tr>
+                        <td class="fw-semibold">{{ submission.assignment.title }}</td>
+                        {% if role == 'teacher' %}<td>{{ submission.student.username }}</td>{% endif %}
+                        <td>{{ submission.original_name }}</td>
+                        <td>{{ submission.get_detected_type_display }}</td>
+                        <td>{{ submission.get_parse_status_display }}</td>
+                        <td>{{ submission.word_count }}</td>
+                        <td>{{ submission.token_count }}</td>
+                        <td>{{ submission.score|default:'-' }}</td>
+                        <td>{{ submission.teacher_comment|default:'-'|truncatechars:24 }}</td>
+                        <td>{{ submission.integrity_score|default:'-' }}</td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="10" class="muted">暂无提交记录。</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

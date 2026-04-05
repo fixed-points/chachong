@@ -1,0 +1,167 @@
+{% extends 'checker/base.html' %}
+{% load checker_tags %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">报告中心</h1>
+        <div class="muted">集中检索、筛选和批量处理查重报告。</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'report_list' %}" class="btn btn-outline-secondary btn-sm">全部</a>
+        <a href="{% url 'report_list' %}?risk=high" class="btn btn-outline-danger btn-sm">高风险</a>
+        <a href="{% url 'report_list' %}?risk=medium" class="btn btn-outline-warning btn-sm">中风险</a>
+        <a href="{% url 'report_list' %}?risk=low" class="btn btn-outline-success btn-sm">低风险</a>
+    </div>
+</div>
+
+<div class="page-card p-4 mb-4">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-lg-4">
+            <label class="form-label">关键词检索</label>
+            <input type="text" name="q" class="form-control" value="{{ keyword }}" placeholder="输入作业名或学生用户名">
+        </div>
+        <div class="col-lg-2">
+            <label class="form-label">风险等级</label>
+            <select name="risk" class="form-select">
+                <option value="">全部</option>
+                <option value="high" {% if selected_risk == 'high' %}selected{% endif %}>高风险</option>
+                <option value="medium" {% if selected_risk == 'medium' %}selected{% endif %}>中风险</option>
+                <option value="low" {% if selected_risk == 'low' %}selected{% endif %}>低风险</option>
+            </select>
+        </div>
+        {% if request.user.profile.role == 'teacher' %}
+            <div class="col-lg-3">
+                <label class="form-label">按班级筛选</label>
+                <select name="class_id" class="form-select">
+                    <option value="">全部班级</option>
+                    {% for item in teacher_classes %}
+                        <option value="{{ item.id }}" {% if selected_class_id == item.id|stringformat:'s' %}selected{% endif %}>{{ item.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-lg-2">
+                <label class="form-label">复核优先级</label>
+                <select name="priority" class="form-select">
+                    <option value="">全部</option>
+                    <option value="high" {% if selected_priority == 'high' %}selected{% endif %}>高优先级</option>
+                    <option value="medium" {% if selected_priority == 'medium' %}selected{% endif %}>中优先级</option>
+                    <option value="low" {% if selected_priority == 'low' %}selected{% endif %}>常规复核</option>
+                </select>
+            </div>
+            <div class="col-lg-2">
+                <label class="form-label">复核状态</label>
+                <select name="reviewed" class="form-select">
+                    <option value="">全部</option>
+                    <option value="1" {% if selected_reviewed == '1' %}selected{% endif %}>已复核</option>
+                    <option value="0" {% if selected_reviewed == '0' %}selected{% endif %}>未复核</option>
+                </select>
+            </div>
+        {% endif %}
+        <div class="col-lg-2">
+            <label class="form-label">语义增强</label>
+            <select name="semantic" class="form-select">
+                <option value="">全部</option>
+                <option value="1" {% if semantic_only %}selected{% endif %}>仅看语义增强</option>
+            </select>
+        </div>
+        <div class="col-lg-1 d-grid">
+            <button class="btn btn-primary">筛选</button>
+        </div>
+    </form>
+</div>
+
+<div class="page-card p-4">
+    <form method="post">
+        {% csrf_token %}
+        {% if request.user.profile.role == 'teacher' %}
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div class="muted">勾选报告后可批量删除，或打包导出详细报告与汇总清单。</div>
+                <div class="d-flex gap-2">
+                    <button type="submit" name="bulk_action" value="export" class="btn btn-outline-primary btn-sm">批量导出 ZIP</button>
+                    <button type="submit" name="bulk_action" value="reviewed" class="btn btn-outline-success btn-sm">批量标记已复核</button>
+                    <button type="submit" name="bulk_action" value="delete" class="btn btn-outline-danger btn-sm">批量删除</button>
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="table-responsive">
+            <table class="table table-modern mb-0">
+                <thead>
+                    <tr>
+                        {% if request.user.profile.role == 'teacher' %}<th><input type="checkbox" id="toggle-all"></th>{% endif %}
+                        <th>作业</th>
+                        {% if request.user.profile.role == 'teacher' %}<th>班级</th>{% endif %}
+                        <th>学生对</th>
+                        <th>风险</th>
+                        <th>精查</th>
+                        <th>复核优先级</th>
+                        {% if request.user.profile.role == 'teacher' %}<th>复核状态</th>{% endif %}
+                        <th>算法</th>
+                        {% if request.user.profile.role == 'teacher' %}<th>诚信分</th>{% endif %}
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for result in results %}
+                        <tr>
+                            {% if request.user.profile.role == 'teacher' %}
+                                <td><input type="checkbox" name="selected_reports" value="{{ result.id }}" class="report-check"></td>
+                            {% endif %}
+                            <td class="fw-semibold">{{ result.assignment.title }}</td>
+                            {% if request.user.profile.role == 'teacher' %}<td>{{ result.assignment.course.teaching_class.name|default:'-' }}</td>{% endif %}
+                            <td>{{ result.left_submission.student.username }} vs {{ result.right_submission.student.username }}</td>
+                            <td><span class="badge bg-{{ result.risk_level|risk_badge }}">{{ result.get_risk_level_display }}</span></td>
+                            <td>{{ result.similarity|percentage }}</td>
+                            <td>
+                                {% if result.review_priority_level == 'high' %}
+                                    <span class="badge bg-danger">{{ result.review_priority_label }}</span>
+                                {% elif result.review_priority_level == 'medium' %}
+                                    <span class="badge bg-warning text-dark">{{ result.review_priority_label }}</span>
+                                {% elif result.review_priority_level == 'low' %}
+                                    <span class="badge bg-success">{{ result.review_priority_label }}</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">待评估</span>
+                                {% endif %}
+                            </td>
+                            {% if request.user.profile.role == 'teacher' %}
+                                <td>
+                                    {% if result.reviewed_at %}
+                                        <span class="badge bg-success">已复核</span>
+                                        <div class="small muted mt-1">{{ result.reviewed_by.username|default:'-' }}</div>
+                                    {% else %}
+                                        <span class="badge bg-secondary">未复核</span>
+                                    {% endif %}
+                                </td>
+                            {% endif %}
+                            <td>{{ result.algorithm }}</td>
+                            {% if request.user.profile.role == 'teacher' %}<td>{{ result.left_submission.integrity_score|default:'-' }} / {{ result.right_submission.integrity_score|default:'-' }}</td>{% endif %}
+                            <td class="d-flex gap-2">
+                                <a href="{% url 'result_detail' result.id %}" class="btn btn-outline-dark btn-sm">查看详情</a>
+                                {% if request.user.profile.role == 'teacher' %}
+                                    <a href="{% url 'result_delete' result.id %}" class="btn btn-outline-danger btn-sm">删除</a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="{% if request.user.profile.role == 'teacher' %}11{% else %}7{% endif %}" class="muted">暂无符合条件的报告数据。</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </form>
+</div>
+
+{% if request.user.profile.role == 'teacher' %}
+<script>
+    const toggleAll = document.getElementById('toggle-all');
+    if (toggleAll) {
+        toggleAll.addEventListener('change', function () {
+            document.querySelectorAll('.report-check').forEach(function (checkbox) {
+                checkbox.checked = toggleAll.checked;
+            });
+        });
+    }
+</script>
+{% endif %}
+{% endblock %}

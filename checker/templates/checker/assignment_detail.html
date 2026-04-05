@@ -1,0 +1,127 @@
+{% extends 'checker/base.html' %}
+{% load checker_tags %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-4">
+    <div>
+        <h1 class="mb-1">{{ assignment.title }}</h1>
+        <div class="muted">{{ assignment.course.name }} · {{ assignment.get_expected_type_display }} · 预警阈值 {{ assignment.similarity_threshold|percentage }}</div>
+    </div>
+    {% if role == 'teacher' %}
+        <div class="d-flex gap-2">
+            <a href="{% url 'assignment_edit' assignment.id %}" class="btn btn-outline-primary">编辑作业</a>
+            <a href="{% url 'assignment_delete' assignment.id %}" class="btn btn-outline-danger">删除作业</a>
+            <a href="{% url 'run_check' assignment.id %}" class="btn btn-danger">加入异步查重队列</a>
+        </div>
+    {% else %}
+        <a href="{% url 'submission_create' assignment.id %}" class="btn btn-primary">提交作业</a>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="page-card p-4 mb-4">
+            <div class="section-title">作业配置</div>
+            <p>{{ assignment.description|default:'暂无作业说明。' }}</p>
+            <div class="small muted">允许逾期提交：{{ assignment.allow_late_submission|yesno:'是,否' }}</div>
+            <div class="small muted">文件大小上限：{{ assignment.max_file_size_mb }}MB</div>
+            <div class="small muted">查重备注：{{ assignment.check_notes|default:'无' }}</div>
+            {% if assignment.due_at %}
+                <div class="small muted">截止时间：{{ assignment.due_at|date:'Y-m-d H:i' }}</div>
+            {% endif %}
+        </div>
+
+        {% if role == 'student' %}
+            <div class="page-card p-4">
+                <div class="section-title">我的提交</div>
+                {% if submission %}
+                    <div class="small">文件：{{ submission.original_name }}</div>
+                    <div class="small">解析状态：{{ submission.get_parse_status_display }}</div>
+                    <div class="small">字数：{{ submission.word_count }} · 令牌数：{{ submission.token_count }}</div>
+                    <div class="small">成绩：{{ submission.score|default:'待评分' }}</div>
+                    <div class="small">评语：{{ submission.teacher_comment|default:'暂无评语' }}</div>
+                    <div class="small">智能评分：{{ submission.integrity_score|default:'待生成' }}</div>
+                    <div class="small muted">{{ submission.integrity_note|default:'尚未生成智能评分说明。' }}</div>
+                    <div class="small muted mt-2">{{ submission.parser_note|default:'已完成文件解析。' }}</div>
+                {% else %}
+                    <div class="muted">暂未提交该作业。</div>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-8">
+        {% if role == 'teacher' %}
+            <div class="page-card p-4 mb-4">
+                <div class="section-title">提交列表</div>
+                <div class="table-responsive">
+                    <table class="table table-modern mb-0">
+                        <thead>
+                            <tr>
+                                <th>学生</th>
+                                <th>文件</th>
+                                <th>类型</th>
+                                <th>解析状态</th>
+                                <th>字数</th>
+                                <th>成绩</th>
+                                <th>评语</th>
+                                <th>智能评分</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in submissions %}
+                                <tr>
+                                    <td class="fw-semibold">{{ item.student.username }}</td>
+                                    <td>{{ item.original_name }}</td>
+                                    <td>{{ item.get_detected_type_display }}</td>
+                                    <td>{{ item.get_parse_status_display }}</td>
+                                    <td>{{ item.word_count }}</td>
+                                    <td>{{ item.score|default:'-' }}</td>
+                                    <td>{{ item.teacher_comment|default:'-'|truncatechars:24 }}</td>
+                                    <td>{{ item.integrity_score|default:'-' }}</td>
+                                    <td><a href="{% url 'submission_grade' item.id %}" class="btn btn-outline-primary btn-sm">评分</a></td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="9" class="muted">暂无提交记录。</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% endif %}
+
+        <div class="page-card p-4 mb-4">
+            <div class="section-title">查重任务</div>
+            {% for task in tasks %}
+                <div class="list-tile mb-3">
+                    <div class="d-flex justify-content-between">
+                        <div class="fw-semibold">任务 #{{ task.id }}</div>
+                        <span class="badge bg-{{ task.status|risk_badge }}">{{ task.get_status_display }}</span>
+                    </div>
+                    <div class="small muted mt-2">提交 {{ task.submission_count }} 份 · 可疑 {{ task.suspicious_pairs_count }} 对 · 最高 {{ task.highest_similarity|percentage }}</div>
+                    <a href="{% url 'check_task_detail' task.id %}" class="btn btn-outline-dark btn-sm mt-3">查看任务详情</a>
+                </div>
+            {% empty %}
+                <div class="muted">尚未发起查重任务。</div>
+            {% endfor %}
+        </div>
+
+        <div class="page-card p-4">
+            <div class="section-title">最新报告</div>
+            {% for result in results %}
+                <div class="list-tile mb-3">
+                    <div class="d-flex justify-content-between">
+                        <div class="fw-semibold">{{ result.left_submission.student.username }} vs {{ result.right_submission.student.username }}</div>
+                        <span class="badge bg-{{ result.risk_level|risk_badge }}">{{ result.similarity|percentage }}</span>
+                    </div>
+                    <div class="small muted mt-2">{{ result.algorithm }} · 任务 #{{ result.task.id }}</div>
+                    <a href="{% url 'result_detail' result.id %}" class="btn btn-outline-dark btn-sm mt-3">查看报告</a>
+                </div>
+            {% empty %}
+                <div class="muted">暂无报告数据。</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,178 @@
+{% extends 'checker/base.html' %}
+{% load checker_tags %}
+
+{% block content %}
+<div class="page-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <div class="mini-kicker"><i class="bi bi-diagram-3"></i> Task Detail</div>
+            <h1 class="h3 mb-1">查重任务 #{{ task.id }}</h1>
+            <div class="muted">{{ task.assignment.title }} · {{ task.assignment.course.name }}</div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="status-pill {% if semantic_status.enabled %}ready{% else %}fallback{% endif %}">
+                {% if semantic_status.enabled %}深度语义增强已接入{% else %}传统算法模式{% endif %}
+            </span>
+            <a href="{% url 'export_task_report' task.id %}" class="btn btn-outline-primary btn-sm">导出任务报告</a>
+            <a href="{% url 'export_task_report_pdf' task.id %}" class="btn btn-outline-dark btn-sm">PDF</a>
+            <a href="{% url 'export_task_report_excel' task.id %}" class="btn btn-outline-dark btn-sm">Excel</a>
+            <span class="badge bg-{{ task.status|risk_badge }}">{{ task.get_status_display }}</span>
+        </div>
+    </div>
+
+    <div class="row mt-4 g-3">
+        <div class="col-md-3"><div class="soft-panel"><div class="metric-value">{{ task.submission_count }}</div><div class="muted small">参与提交</div></div></div>
+        <div class="col-md-3"><div class="soft-panel"><div class="metric-value">{{ task.suspicious_pairs_count }}</div><div class="muted small">可疑结果</div></div></div>
+        <div class="col-md-3"><div class="soft-panel"><div class="metric-value">{{ task.highest_similarity|percentage }}</div><div class="muted small">最高相似度</div></div></div>
+        <div class="col-md-3"><div class="soft-panel"><div class="metric-value">{{ task.average_similarity|percentage }}</div><div class="muted small">平均相似度</div></div></div>
+    </div>
+    <div class="mt-4">{{ task.summary|default:'暂无任务摘要。' }}</div>
+    <div class="small muted mt-2">算法策略：{{ task.algorithm_summary }}</div>
+    <div class="small muted mt-1">其中启用深度语义增强的结果数：{{ task_analysis.semantic_result_count }}</div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">风险分布</div>
+            <div class="mb-3">
+                <div class="d-flex justify-content-between small mb-1"><span>高风险</span><span>{{ task_analysis.risk_counts.high }}</span></div>
+                <div class="progress-thin"><span style="width:{% if result_count %}{% widthratio task_analysis.risk_counts.high result_count 100 %}{% else %}0{% endif %}%"></span></div>
+            </div>
+            <div class="mb-3">
+                <div class="d-flex justify-content-between small mb-1"><span>中风险</span><span>{{ task_analysis.risk_counts.medium }}</span></div>
+                <div class="progress-thin"><span style="width:{% if result_count %}{% widthratio task_analysis.risk_counts.medium result_count 100 %}{% else %}0{% endif %}%"></span></div>
+            </div>
+            <div>
+                <div class="d-flex justify-content-between small mb-1"><span>低风险</span><span>{{ task_analysis.risk_counts.low }}</span></div>
+                <div class="progress-thin"><span style="width:{% if result_count %}{% widthratio task_analysis.risk_counts.low result_count 100 %}{% else %}0{% endif %}%"></span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">重点学生</div>
+            {% for item in task_analysis.flagged_students %}
+                <div class="d-flex justify-content-between align-items-center border-bottom py-2">
+                    <span>{{ item.name }}</span>
+                    <span class="fw-semibold">{{ item.score|floatformat:1 }}</span>
+                </div>
+            {% empty %}
+                <div class="muted">暂无学生风险参与数据。</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">教师复核建议</div>
+            <ul class="analysis-list">
+                {% for item in task_analysis.recommendations %}
+                    <li>{{ item }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">风险排名前列</div>
+            {% for item in task_analysis.risk_ranking %}
+                <div class="list-tile mb-3">
+                    <div class="d-flex justify-content-between align-items-start gap-3">
+                        <div>
+                            <div class="fw-semibold">{{ item.students }}</div>
+                            <div class="small muted mt-1">精查 {{ item.similarity|percentage }}</div>
+                        </div>
+                        <span class="badge bg-{{ item.risk_level|risk_badge }}">
+                            {% if item.risk_level == 'high' %}高风险{% elif item.risk_level == 'medium' %}中风险{% else %}低风险{% endif %}
+                        </span>
+                    </div>
+                    <a href="{% url 'result_detail' item.id %}" class="btn btn-outline-dark btn-sm mt-3">查看报告</a>
+                </div>
+            {% empty %}
+                <div class="muted">暂无风险排名数据。</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="page-card p-4 h-100">
+            <div class="section-title">智能评分排行</div>
+            {% for item in task_analysis.integrity_ranking %}
+                <div class="d-flex justify-content-between border-bottom py-2">
+                    <span>{{ item.student }}</span>
+                    <span>{{ item.score }} · {{ item.label }}</span>
+                </div>
+            {% empty %}
+                <div class="muted">暂无智能评分数据。</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="page-card p-4 mb-4">
+    <div class="section-title">学生关系图</div>
+    <div class="muted mb-3">根据本次任务中的可疑作业对构建学生关系图，边上的数值表示对应作业对的精查相似度。</div>
+    <div id="task-graph" style="height:360px;border:1px solid rgba(18,52,95,.08);border-radius:16px;"></div>
+</div>
+
+<div class="page-card p-4">
+    <div class="section-title">任务结果明细</div>
+    <div class="table-responsive">
+        <table class="table table-modern mb-0">
+            <thead>
+                <tr>
+                    <th>学生对</th>
+                    <th>风险级别</th>
+                    <th>粗筛相似度</th>
+                    <th>精查相似度</th>
+                    <th>算法</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for result in results %}
+                    <tr>
+                        <td class="fw-semibold">{{ result.left_submission.student.username }} vs {{ result.right_submission.student.username }}</td>
+                        <td><span class="badge bg-{{ result.risk_level|risk_badge }}">{{ result.get_risk_level_display }}</span></td>
+                        <td>{{ result.quick_similarity|percentage }}</td>
+                        <td>{{ result.similarity|percentage }}</td>
+                        <td>{{ result.algorithm }}</td>
+                        <td><a href="{% url 'result_detail' result.id %}" class="btn btn-outline-dark btn-sm">查看报告</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="muted">暂无任务结果。</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/dist/vis-network.min.js"></script>
+<script>
+    const taskNodes = [{% for item in task_analysis.graph_nodes %}{ id: '{{ item.id|escapejs }}', label: '{{ item.label|escapejs }}' }{% if not forloop.last %}, {% endif %}{% endfor %}];
+    const taskEdges = [{% for item in task_analysis.graph_edges %}{ from: '{{ item.from|escapejs }}', to: '{{ item.to|escapejs }}', label: '{{ item.label|escapejs }}', value: {{ item.value }} }{% if not forloop.last %}, {% endif %}{% endfor %}];
+    if (document.getElementById('task-graph')) {
+        const taskNetwork = new vis.Network(
+            document.getElementById('task-graph'),
+            { nodes: new vis.DataSet(taskNodes), edges: new vis.DataSet(taskEdges) },
+            {
+                physics: { stabilization: false },
+                nodes: { shape: 'dot', size: 18, color: { background: '#1f74df', border: '#103f92' }, font: { color: '#172338' } },
+                edges: { color: { color: '#9aa8bf' }, smooth: true, font: { align: 'top' } },
+                interaction: { hover: true }
+            }
+        );
+        taskNetwork.on('click', function (params) {
+            if (!params.nodes.length) return;
+            const student = params.nodes[0];
+            const url = new URL("{% url 'report_list' %}", window.location.origin);
+            url.searchParams.set('q', student);
+            window.location.href = url.toString();
+        });
+    }
+</script>
+{% endblock %}

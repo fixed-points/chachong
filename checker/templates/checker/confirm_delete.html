@@ -1,0 +1,17 @@
+{% extends 'checker/base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="page-card p-4">
+            <h1 class="h4 mb-3">{{ title }}</h1>
+            <p>你确认要删除“{{ object_name }}”吗？此操作不可恢复。</p>
+            <form method="post">
+                {% csrf_token %}
+                <button class="btn btn-danger">确认删除</button>
+                <a href="javascript:history.back()" class="btn btn-outline-secondary ms-2">取消</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

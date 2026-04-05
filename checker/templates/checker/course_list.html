@@ -1,0 +1,70 @@
+{% extends 'checker/base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="mb-1">课程管理</h1>
+        <div class="muted">查看我已加入的课程，也可以发现教师已发布的可加入课程。</div>
+    </div>
+    {% if role == 'teacher' %}
+        <a href="{% url 'course_create' %}" class="btn btn-primary">创建课程</a>
+    {% endif %}
+</div>
+
+{% if role == 'student' and discoverable_courses %}
+    <div class="page-card p-4 mb-4">
+        <div class="section-title">可加入课程</div>
+        <div class="row g-3">
+            {% for course in discoverable_courses %}
+                <div class="col-lg-6">
+                    <div class="list-tile h-100">
+                        <div class="fw-semibold">{{ course.name }}</div>
+                        <div class="small muted">{{ course.code }}{% if course.semester %} · {{ course.semester }}{% endif %}</div>
+                        {% if course.teaching_class %}<div class="small muted mt-1">班级：{{ course.teaching_class.name }}</div>{% endif %}
+                        <div class="small muted mt-2">教师：{{ course.teacher.username }} · 作业 {{ course.assignment_total }} 项 · 已选 {{ course.student_total }} 人</div>
+                        <a href="{% url 'course_join_direct' course.id %}" class="btn btn-primary btn-sm mt-3">加入课程</a>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}
+
+<div class="page-card p-4">
+    <div class="section-title">我的课程</div>
+    <div class="table-responsive">
+        <table class="table table-modern mb-0">
+            <thead>
+                <tr>
+                    <th>课程名称</th>
+                    <th>课程代码</th>
+                    <th>学期</th>
+                    <th>班级</th>
+                    <th>状态</th>
+                    <th>作业数</th>
+                    {% if role == 'teacher' %}<th>学生数</th>{% endif %}
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for course in courses %}
+                    <tr>
+                        <td class="fw-semibold">{{ course.name }}</td>
+                        <td>{{ course.code }}</td>
+                        <td>{{ course.semester|default:'-' }}</td>
+                        <td>{{ course.teaching_class.name|default:'-' }}</td>
+                        <td>{{ course.get_status_display }}</td>
+                        <td>{{ course.assignment_total }}</td>
+                        {% if role == 'teacher' %}<td>{{ course.student_total }}</td>{% endif %}
+                        <td><a href="{% url 'course_detail' course.id %}" class="btn btn-outline-dark btn-sm">查看</a></td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="{% if role == 'teacher' %}8{% else %}7{% endif %}" class="muted">当前还没有可用课程。</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
